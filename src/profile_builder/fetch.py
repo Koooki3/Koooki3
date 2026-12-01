@@ -14,7 +14,7 @@ from copy import deepcopy
 from pathlib import Path
 from typing import Any
 
-from .config import FEATURED_OWNED_PROJECTS, GITHUB_USERNAME, UPSTREAM_SPOTLIGHT
+from .config import GITHUB_USERNAME, TRACKED_OWNED_REPOS, UPSTREAM_SPOTLIGHT_REPO
 
 API_BASE = "https://api.github.com"
 DEFAULT_TIMEOUT = 12
@@ -32,17 +32,17 @@ def default_snapshot() -> dict[str, Any]:
             "followers": 0,
         },
         "featured_repos": {
-            spec.repo: {
+            repo: {
                 "stars": 0,
                 "forks": 0,
-                "language": spec.default_lang,
-                "license": spec.default_license,
+                "language": "Python",
+                "license": "Open Source",
                 "pushed_month": "",
             }
-            for spec in FEATURED_OWNED_PROJECTS
+            for repo in TRACKED_OWNED_REPOS
         },
         "upstream_spotlight": {
-            "repo": UPSTREAM_SPOTLIGHT["repo"],
+            "repo": UPSTREAM_SPOTLIGHT_REPO,
             "stars": 0,
             "forks": 0,
             "language": "C#",
@@ -211,16 +211,17 @@ def fetch_profile_snapshot(
         base["profile"]["owned_stars"] = owned_stars
 
         repo_by_full = {r.get("full_name", "").lower(): r for r in owned_non_forks}
-        for spec in FEATURED_OWNED_PROJECTS:
-            match = repo_by_full.get(spec.repo.lower())
+        for repo_slug in TRACKED_OWNED_REPOS:
+            match = repo_by_full.get(repo_slug.lower())
             if match:
+                prev_entry = base["featured_repos"].get(repo_slug, {})
                 lic = (match.get("license") or {}).get("spdx_id")
                 if not lic or lic == "NOASSERTION":
-                    lic = spec.default_license
-                base["featured_repos"][spec.repo] = {
+                    lic = prev_entry.get("license") or "Open Source"
+                base["featured_repos"][repo_slug] = {
                     "stars": int(match.get("stargazers_count", 0)),
                     "forks": int(match.get("forks_count", 0)),
-                    "language": match.get("language") or spec.default_lang,
+                    "language": match.get("language") or prev_entry.get("language") or "Python",
                     "license": lic,
                     "pushed_month": _extract_month(match.get("pushed_at")),
                 }
@@ -234,7 +235,7 @@ def fetch_profile_snapshot(
                 activity_months[m] += 2  # Active repository shipping weight
 
     # 3. Upstream spotlight repository metadata (strictly separated from owned totals)
-    upstream_repo = UPSTREAM_SPOTLIGHT["repo"]
+    upstream_repo = UPSTREAM_SPOTLIGHT_REPO
     up_meta = getter(f"repos/{upstream_repo}", token=resolved_token)
     if isinstance(up_meta, dict) and up_meta.get("full_name"):
         prev_up_stars = int(base["upstream_spotlight"].get("stars", 0))

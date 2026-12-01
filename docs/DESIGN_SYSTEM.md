@@ -1,33 +1,24 @@
-# Design System — Crystal Genga // Liquid Glass
+# Design System V2 — Genga Signal Atelier
 
-## Visual Direction
+## Evolution from V1 to V2 (ADR)
 
-This profile fuses six design pillars into one unified visual language derived directly from Koooki3's Japanese key-animation (*genga*) avatar:
+V1 established reliable data automation and theme tokens, but relied on 11 uniform rounded-rectangle SVG boxes (~420 visible words, zero real product visuals, basic opacity breathing). Following benchmark analysis (`antfu`, `sindresorhus`, `anuraghazra`, `DenverCoder1`, `braydoncoyer`, `lowlighter`, `Platane`, `jh3y`, `egoist`, `charliegerard`) and adversarial evaluation of three V2 concepts:
 
-- **Minimalism & Engineering Portfolio**: High information clarity, generous internal padding, zero decorative badge walls, strict separation of personal work and upstream open-source contributions.
-- **Anime Aesthetic (*Genga* Drafting)**: Clean hairline registration marks (`+`) and subtle frame-index styling reserved strictly for the Hero, Flagship Project (`LEVI`), and Upstream Spotlight (`BrimDeck`).
-- **Liquid Glass-Inspired Optics**: Layered translucent `<linearGradient>` / `<radialGradient>` glass washes, inset frost wells, and `1px` top-edge specular refraction highlights — implemented **without `<feGaussianBlur>`** for cross-browser Safari/Camo stability.
-- **Futuristic Technology & Bento Grid**: Exact `832px` full-width and `410px` paired cards (`410 + 12 + 410 = 832px <= 846px` GitHub `.Box-body` desktop width) that wrap fluidly to a single full-width column on mobile.
+- **Rejected — Kinetic Ink Specimen (Raster APNG/GIF + Table Layout)**: High payload, no native `prefers-reduced-motion` pause, broken mobile stacking.
+- **Rejected — Ultra-Minimal Mono Monograph**: Buries verifiable product proof (`LEVI`, `BrimDeck`) inside collapsed drawers.
+- **Selected — Genga Signal Atelier**: Open borderless editorial canvas combining mathematical generative art, real studio-matted product media, one unified animated architecture topology, and a static DFT signal visualization, cutting initial visible prose by **>65%**.
 
-## Color Tokens
+## Visual Architecture
 
-All foreground/background pairs are verified via sRGB alpha-compositing over GitHub Light (`#FFFFFF`) and GitHub Dark (`#0D1117`) in `tests/test_tokens_and_wcag.py` (`>= 7.0:1` primary, `>= 4.5:1` secondary/muted/accent).
+1. **Hero (`832×228`, Borderless Animated SVG, ~35 KB)**: Open editorial typography paired with an exact 3D perspective-projected `(3,5)` parametric torus knot + conjugate `(2,3)` *genga* wire morphing seamlessly via SMIL `<animate attributeName="d">` + inline `<animateMotion>` orbital tracers.
+2. **Product Showcase Gallery Plates (`832×416` LEVI, `832×306` BrimDeck, WebP)**: Genuine UI screenshots composited onto matching Light (`#F3F6FB`) and Dark (`#131B2A`) studio mats with specular bezels — zero fabricated UI. `BrimDeck` is visually tiered below flagship `LEVI` with explicit upstream ownership attribution (`@MoFeng2223/BrimDeck`).
+3. **Unified Agent Engineering Ecosystem (`832×198`, Animated SVG, ~17 KB)**: Consolidates `agent-profile` → `Engineering-Infrastructure` (`Inspect → Verify → Deliver`) → `skill-loom` into one flowing diagram.
+4. **Engineering Signal & Constellation (`832×188`, Static SVG, ~9 KB)**: Real 12-month monthly data stems as primary layer, subtle real Discrete Fourier Transform (`k ≤ 4`) low-pass envelope as secondary layer, and a polar repository/upstream constellation.
+5. **Progressive Disclosure**: Native `<details><summary>` drawer holds `DeviceInsightPro` (honestly text-linked without fabricated screenshots), `UC-VLA`, `WSArena`, `EasyLatex`, `GeoEveryTP`, and stack index.
 
-| Token | Light ("Frost Paper") | Dark ("Cryo Glass") | Role |
-| :--- | :--- | :--- | :--- |
-| `github_canvas` | `#FFFFFF` | `#0D1117` | Underlying GitHub theme canvas |
-| `glass_top` / `glass_bottom` | `#F8FBFF` -> `#EEF3FB` | `#162033` -> `#101726` | Frosted card gradient |
-| `well_fill` | `#FFFFFF` (0.76) | `#1A263D` (0.62) | Inset glass container |
-| `card_border` | `#C4D4EB` (0.90) | `#8BB4E6` (0.26) | Hairline glass edge |
-| `ink_primary` | `#111A2C` | `#F0F5FD` | Titles & primary metrics |
-| `ink_secondary` | `#3B4B64` | `#B8C7DF` | Descriptions & subtitles |
-| `ink_muted` | `#51617A` | `#8FA3C2` | Specs, metadata & axes |
-| `accent_blue` | `#1D5FD6` | `#80CAFF` | Glacier ice-blue primary accent |
-| `accent_violet` | `#6344E8` | `#C9B0FF` | Iris lavender secondary accent |
-| `signal_dot` | `#15803D` | `#4ADE80` | Live signal micro-accent (avatar homage) |
+## Motion & Accessibility Contract
 
-## Typography, Layout & Motion Rules
-
-- **Fonts**: Native system sans (`Inter / Segoe UI / SF Pro`) and monospace (`JetBrains Mono / Cascadia Code / Consolas`) stacks — no external `@import` fonts (blocked in `<img>`-context SVGs).
-- **Text Safety**: Conservative width estimation with `+15%` cross-platform safety buffer (`DejaVu Sans` / `Segoe UI` upper bound) plus explicit `<clipPath>` bounds on every card.
-- **Motion Discipline**: Only 2 cards animate (`hero` crystal breath & orbital trace; `signal` live indicator dot), using solely `opacity` and `stroke-dashoffset` (no child `transform` animations). Every animated SVG enforces `@media (prefers-reduced-motion: reduce)`.
+- **Max 2 animated SVGs** on the page (`hero` + `agent-ecosystem`); `signal` and product plates are 100% static.
+- **Zero `<feGaussianBlur>`, zero `<foreignObject>`, zero `<mpath>`** (prevents Safari/GitHub Camo glitches).
+- **True `prefers-reduced-motion` for SMIL**: Each animated SVG embeds both `<g class="motion-layer">` and `<g class="static-layer">` toggled internally via `@media (prefers-reduced-motion: reduce)` inside `<style>`, avoiding compound `<picture><source>` queries stripped by GitHub's sanitizer.
+- **WCAG AA/AAA**: Verified via sRGB alpha-compositing over `#FFFFFF` and `#0D1117` in `tests/test_tokens_and_wcag.py`.

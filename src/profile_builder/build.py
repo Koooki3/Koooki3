@@ -1,22 +1,26 @@
-"""Deterministic, idempotent build orchestrator for Koooki3 GitHub Profile assets."""
+"""Deterministic, idempotent V2 build orchestrator for Koooki3 GitHub Profile."""
 
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from pathlib import Path
+from typing import Any
 
 from .fetch import fetch_profile_snapshot, load_snapshot, save_snapshot
 from .renderers import render_all_svgs
+from .svg_primitives import format_count
 from .tokens import THEMES
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_SNAPSHOT_PATH = REPO_ROOT / "data" / "profile_snapshot.json"
 DEFAULT_OUTPUT_DIR = REPO_ROOT / "assets" / "generated"
+DEFAULT_README_PATH = REPO_ROOT / "README.md"
 
 
 def write_if_changed(path: Path, content: str) -> bool:
-    """Write UTF-8 text only if content differs; returns True when modified."""
+    """Write UTF-8 LF text only if content differs; returns True when modified."""
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists() and path.read_text(encoding="utf-8") == content:
         return False
@@ -24,13 +28,33 @@ def write_if_changed(path: Path, content: str) -> bool:
     return True
 
 
+def sync_readme_metrics(readme_text: str, snapshot: dict[str, Any]) -> str:
+    """Update inline live metric markers inside README.md without touching editorial copy."""
+    prof = snapshot.get("profile", {})
+    up = snapshot.get("upstream_spotlight", {})
+    oss = snapshot.get("open_source", {})
+    replacements = {
+        "BRIMDECK_MERGED_PRS": str(int(up.get("merged_prs", 0))),
+        "BRIMDECK_STARS": format_count(int(up.get("stars", 0))),
+        "OWNED_REPOS": str(int(prof.get("owned_original_repos", 0))),
+        "PUBLIC_REPOS": str(int(prof.get("public_repos", 0))),
+        "OPEN_EXTERNAL_PRS": str(int(oss.get("total_open_external_prs", 0))),
+    }
+    updated = readme_text
+    for key, val in replacements.items():
+        pattern = rf"(<!-- METRIC:{key}:START -->).*?(<!-- METRIC:{key}:END -->)"
+        updated = re.sub(pattern, rf"\g<1>{val}\g<2>", updated, flags=re.DOTALL)
+    return updated
+
+
 def build_profile(
     offline: bool = False,
     snapshot_path: Path = DEFAULT_SNAPSHOT_PATH,
     output_dir: Path = DEFAULT_OUTPUT_DIR,
+    readme_path: Path | None = DEFAULT_README_PATH,
     check_only: bool = False,
 ) -> dict[str, list[str]]:
-    """Fetch (unless offline) and render all Light & Dark SVGs deterministically."""
+    """Fetch (unless offline), render V2 SVGs, and sync inline README metric markers."""
     existing = load_snapshot(snapshot_path)
     snapshot = existing if offline else fetch_profile_snapshot(existing=existing)
 
@@ -43,9 +67,11 @@ def build_profile(
         else:
             unchanged.append(str(snapshot_path.relative_to(REPO_ROOT)))
 
+    expected_names: set[str] = set()
     for theme_name in sorted(THEMES.keys()):
         rendered_map = render_all_svgs(THEMES[theme_name], snapshot)
         for filename in sorted(rendered_map.keys()):
+            expected_names.add(filename)
             target = output_dir / filename
             svg_text = rendered_map[filename].strip() + "\n"
             if check_only:
@@ -57,17 +83,35 @@ def build_profile(
                 else:
                     unchanged.append(filename)
 
+    # Prune obsolete V1 SVGs when regenerating cleanly
+    if not check_only and output_dir.exists():
+        for stale in sorted(output_dir.glob("*.svg")):
+            if stale.name not in expected_names:
+                stale.unlink()
+                changed.append(f"removed:{stale.name}")
+
+    # Sync inline README.md metric markers cleanly
+    if readme_path is not None and readme_path.exists():
+        raw_readme = readme_path.read_text(encoding="utf-8")
+        synced = sync_readme_metrics(raw_readme, snapshot)
+        if check_only:
+            if synced != raw_readme:
+                changed.append(readme_path.name)
+        elif synced != raw_readme:
+            write_if_changed(readme_path, synced)
+            changed.append(readme_path.name)
+
     return {"changed": changed, "unchanged": unchanged}
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build Koooki3 GitHub Profile SVG assets.")
+    parser = argparse.ArgumentParser(description="Build Koooki3 V2 GitHub Profile assets.")
     parser.add_argument("--offline", action="store_true", help="Render strictly from data/profile_snapshot.json.")
     parser.add_argument("--check", action="store_true", help="Verify generated assets match snapshot without writing.")
     args = parser.parse_args(argv)
 
     summary = build_profile(offline=args.offline, check_only=args.check)
-    print(f"Profile build complete: {len(summary['changed'])} changed, {len(summary['unchanged'])} unchanged.")
+    print(f"Profile V2 build complete: {len(summary['changed'])} changed, {len(summary['unchanged'])} unchanged.")
     if args.check and summary["changed"]:
         print("Stale assets detected:", ", ".join(summary["changed"]), file=sys.stderr)
         return 1

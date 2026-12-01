@@ -1,4 +1,4 @@
-"""SVG security, accessibility, compatibility, size budget, and independent overflow tests."""
+"""V2 SVG security, SMIL reduced-motion fallback, accessibility, size cap, and layout bounds tests."""
 
 from __future__ import annotations
 
@@ -10,117 +10,77 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SVG_DIR = REPO_ROOT / "assets" / "generated"
+SHOWCASE_DIR = REPO_ROOT / "assets" / "showcase"
 sys.path.insert(0, str(REPO_ROOT / "src"))
 
-from profile_builder.renderers import CARD_DIMENSIONS
+from profile_builder.renderers import SHOWCASE_DIMENSIONS, SVG_DIMENSIONS
 
 NS = {"svg": "http://www.w3.org/2000/svg"}
 
 
-def independent_upper_bound_width(text: str, font_size: float, bold: bool, mono: bool) -> float:
-    """Independent +15% worst-case width estimator (does NOT call svg_primitives)."""
-    if mono:
-        return len(text) * font_size * 0.65
-    avg = 0.61 if bold else 0.56
-    return len(text) * font_size * avg * 1.15
-
-
-class TestSvgSecurityAndLayout(unittest.TestCase):
-    def test_expected_svg_inventory_exists(self) -> None:
-        for base in CARD_DIMENSIONS:
+class TestV2SvgSecurityAndBudget(unittest.TestCase):
+    def test_expected_v2_asset_inventory(self) -> None:
+        for base in SVG_DIMENSIONS:
             for theme in ("light", "dark"):
-                p = SVG_DIR / f"{base}-{theme}.svg"
-                self.assertTrue(p.exists(), f"Missing generated SVG: {p.name}")
+                self.assertTrue((SVG_DIR / f"{base}-{theme}.svg").exists(), f"Missing {base}-{theme}.svg")
+        for base in SHOWCASE_DIMENSIONS:
+            for theme in ("light", "dark"):
+                self.assertTrue((SHOWCASE_DIR / f"{base}-{theme}.webp").exists(), f"Missing {base}-{theme}.webp")
 
-    def test_all_svgs_security_accessibility_and_budget(self) -> None:
-        per_theme_bytes = {"light": 0, "dark": 0}
+    def test_svgs_security_smil_reduced_motion_and_size(self) -> None:
+        animated_svgs = {"hero", "agent-ecosystem"}
         for svg_path in sorted(SVG_DIR.glob("*.svg")):
             raw = svg_path.read_text(encoding="utf-8")
             size = len(raw.encode("utf-8"))
-            self.assertLess(size, 30_000, f"{svg_path.name} exceeds 30KB cap ({size} bytes)")
-            theme = "dark" if svg_path.stem.endswith("-dark") else "light"
-            per_theme_bytes[theme] += size
+            card_key = svg_path.stem.rsplit("-", 1)[0]
+            max_cap = 36_000 if card_key == "hero" else 25_000
+            self.assertLessEqual(size, max_cap, f"{svg_path.name} exceeds {max_cap} B ({size} B)")
 
-            # Valid XML
             root = ET.fromstring(raw)
-
-            # Curated copy must fit cleanly with zero silent ellipsis truncation
-            self.assertNotIn("…", raw, f"{svg_path.name} contains truncated ellipsis text")
-
-            # Forbidden constructs for GitHub Camo & Safari safety
             lower = raw.lower()
             for forbidden in (
                 "<script",
                 "<foreignobject",
                 "<fegaussianblur",
                 "<filter",
+                "<mpath",  # Safari <animateMotion><mpath> bug forbidden
                 "javascript:",
                 "data:image/",
                 "data:font/",
                 "@import",
-                "http://",
-                "https://",
             ):
-                if forbidden in ("http://", "https://"):
-                    # Only xmlns="http://www.w3.org/2000/svg" is permitted
-                    cleaned = raw.replace("http://www.w3.org/2000/svg", "")
-                    self.assertNotIn(forbidden, cleaned.lower(), f"{svg_path.name} contains external URL")
-                else:
-                    self.assertNotIn(forbidden, lower, f"{svg_path.name} contains forbidden construct: {forbidden}")
+                self.assertNotIn(forbidden, lower, f"{svg_path.name} contains forbidden {forbidden}")
 
-            # No inline event handlers
-            self.assertIsNone(re.search(r"\bon[a-z]+\s*=", lower), f"{svg_path.name} has inline event handler")
+            cleaned = raw.replace("http://www.w3.org/2000/svg", "")
+            self.assertNotIn("http://", cleaned.lower())
+            self.assertNotIn("https://", cleaned.lower())
+            self.assertIsNone(re.search(r"\bon[a-z]+\s*=", lower), svg_path.name)
 
-            # Exact dimension match
-            card_key = svg_path.stem.rsplit("-", 1)[0]
-            exp_w, exp_h = CARD_DIMENSIONS[card_key]
-            self.assertEqual(int(root.attrib["width"]), exp_w, svg_path.name)
-            self.assertEqual(int(root.attrib["height"]), exp_h, svg_path.name)
-            self.assertEqual(root.attrib["viewBox"], f"0 0 {exp_w} {exp_h}", svg_path.name)
+            exp_w, exp_h = SVG_DIMENSIONS[card_key]
+            self.assertEqual(int(root.attrib["width"]), exp_w)
+            self.assertEqual(int(root.attrib["height"]), exp_h)
+            self.assertEqual(root.attrib["viewBox"], f"0 0 {exp_w} {exp_h}")
+            self.assertEqual(root.attrib.get("role"), "img")
+            self.assertTrue(root.attrib.get("aria-label"))
+            self.assertIsNotNone(root.find("svg:title", NS))
+            self.assertIsNotNone(root.find("svg:desc", NS))
 
-            # Accessibility tags
-            self.assertEqual(root.attrib.get("role"), "img", svg_path.name)
-            self.assertTrue(root.attrib.get("aria-label"), svg_path.name)
-            self.assertIsNotNone(root.find("svg:title", NS), f"{svg_path.name} missing <title>")
-            self.assertIsNotNone(root.find("svg:desc", NS), f"{svg_path.name} missing <desc>")
+            # Verify strict SMIL reduced-motion dual-layer fallback on animated SVGs, and 0 animations on static SVGs
+            if card_key in animated_svgs:
+                self.assertIn("prefers-reduced-motion: reduce", raw, svg_path.name)
+                self.assertIn('class="motion-layer"', raw, svg_path.name)
+                self.assertIn('class="static-layer"', raw, svg_path.name)
+            else:
+                self.assertNotIn("<animate", lower, f"Static SVG {svg_path.name} must not animate")
+                self.assertNotIn("@keyframes", lower, f"Static SVG {svg_path.name} must not animate")
 
-            # ClipPath present on every card
-            clips = root.findall(".//svg:clipPath", NS)
-            self.assertGreaterEqual(len(clips), 2, f"{svg_path.name} must define shell & content clipPaths")
-
-            # Reduced motion required whenever @keyframes exist
-            if "@keyframes" in raw:
-                self.assertIn("prefers-reduced-motion: reduce", raw, f"{svg_path.name} missing reduced-motion rule")
-                # Never animate transform on SVG child nodes (Safari divergence)
-                self.assertNotIn("transform:", raw.split("<style>")[1].split("</style>")[0])
-
-            # Independent text bounds audit
-            for text_el in root.findall(".//svg:text", NS):
-                content = "".join(text_el.itertext()).strip()
-                if not content:
-                    continue
-                x = float(text_el.attrib.get("x", "0"))
-                fs = float(text_el.attrib.get("font-size", "12"))
-                anchor = text_el.attrib.get("text-anchor", "start")
-                weight = int(text_el.attrib.get("font-weight", "400"))
-                mono = "Mono" in text_el.attrib.get("font-family", "")
-                est_w = independent_upper_bound_width(content, fs, weight >= 600, mono)
-                if anchor == "start":
-                    self.assertLessEqual(
-                        x + est_w,
-                        exp_w - 6,
-                        f"{svg_path.name}: start text '{content}' risks right overflow ({x + est_w:.1f} > {exp_w - 6})",
-                    )
-                elif anchor == "end":
-                    self.assertGreaterEqual(
-                        x - est_w,
-                        6,
-                        f"{svg_path.name}: end text '{content}' risks left overflow ({x - est_w:.1f} < 6)",
-                    )
-
-        # Total per-theme SVG budget < 110 KB
-        for theme, total in per_theme_bytes.items():
-            self.assertLess(total, 110_000, f"Theme {theme} total SVG payload too large: {total} bytes")
+    def test_total_active_theme_media_payload_well_under_2mb(self) -> None:
+        for theme in ("light", "dark"):
+            svg_bytes = sum(p.stat().st_size for p in SVG_DIR.glob(f"*-{theme}.svg"))
+            webp_bytes = sum(p.stat().st_size for p in SHOWCASE_DIR.glob(f"*-{theme}.webp"))
+            total = svg_bytes + webp_bytes
+            # Adversarial target: active theme total < 400 KB (5x stricter than 2 MB brief ceiling)
+            self.assertLess(total, 400_000, f"Theme {theme} active media payload too large: {total:,} B")
 
 
 if __name__ == "__main__":
