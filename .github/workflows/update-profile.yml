@@ -1,0 +1,55 @@
+name: Update Profile Assets
+
+on:
+  schedule:
+    # Weekly on Monday at 04:00 UTC (avoids noisy daily bot commits)
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-profile-assets
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Fetch GitHub metrics, render SVGs, and verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: true
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch live public REST data and regenerate SVGs
+        env:
+          PYTHONPATH: src
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python -m profile_builder
+
+      - name: Run full verification suite before committing
+        env:
+          PYTHONPATH: src
+        run: python -m unittest discover -s tests -v
+
+      - name: Commit and push only if snapshot or SVGs changed
+        run: |
+          if [ -z "$(git status --porcelain -- data/profile_snapshot.json assets/generated)" ]; then
+            echo "No profile asset changes detected; skipping commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/profile_snapshot.json assets/generated
+          git commit -m "chore(profile): refresh GitHub metrics and SVG assets"
+          git push
