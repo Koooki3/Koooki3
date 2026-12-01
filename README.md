@@ -30,7 +30,7 @@ Local bilingual workbench for LeRobot datasets — dual-camera episode inspectio
 <a href="https://github.com/MoFeng2223/BrimDeck/pulls?q=is%3Apr+author%3AKoooki3+is%3Amerged"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/showcase/brimdeck-plate-dark.webp"><source media="(prefers-color-scheme: light)" srcset="assets/showcase/brimdeck-plate-light.webp"><img alt="Real screenshots of MoFeng2223/BrimDeck (Windows 11 Dynamic Island, C#/WPF) highlighting system monitor grid, AI coding quotas, and multi-theme engine contributed by Koooki3" src="assets/showcase/brimdeck-plate-light.webp" width="832" height="306"></picture></a>
 </p>
 
-[**<!-- METRIC:BRIMDECK_MERGED_PRS:START -->88<!-- METRIC:BRIMDECK_MERGED_PRS:END --> merged PRs**](https://github.com/MoFeng2223/BrimDeck/pulls?q=is%3Apr+author%3AKoooki3+is%3Amerged) to upstream [`@MoFeng2223/BrimDeck`](https://github.com/MoFeng2223/BrimDeck) (`★<!-- METRIC:BRIMDECK_STARS:START -->1.1k<!-- METRIC:BRIMDECK_STARS:END -->`, C# / WPF) — system monitor grid &amp; VRAM, day/night/dusk theming, motion physics &amp; keyboard accessibility, and cached AI quota startup.
+[**<!-- METRIC:BRIMDECK_MERGED_PRS:START -->88<!-- METRIC:BRIMDECK_MERGED_PRS:END --> merged PRs**](https://github.com/MoFeng2223/BrimDeck/pulls?q=is%3Apr+author%3AKoooki3+is%3Amerged) to upstream [`@MoFeng2223/BrimDeck`](https://github.com/MoFeng2223/BrimDeck) (★<!-- METRIC:BRIMDECK_STARS:START -->1.1k<!-- METRIC:BRIMDECK_STARS:END -->, C# / WPF) — system monitor grid &amp; VRAM, day/night/dusk theming, motion physics &amp; keyboard accessibility, and cached AI quota startup.
 
 <br>
 

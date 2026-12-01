@@ -24,6 +24,9 @@ class TestReadmeIntegrityV2(unittest.TestCase):
         self.assertNotIn("<script", self.text.lower())
         # Never use compound media queries stripped by GitHub sanitizer
         self.assertNotIn("prefers-reduced-motion", self.text.lower())
+        # HTML comments inside Markdown backticks render literally on GitHub!
+        for code_span in re.findall(r"`[^`]+`", self.text):
+            self.assertNotIn("<!--", code_span, f"HTML comment inside inline code renders literally: {code_span}")
 
     def test_all_media_assets_exist_and_match_dimensions(self) -> None:
         srcsets = re.findall(r'srcset="([^"]+)"', self.text)
