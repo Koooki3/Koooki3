@@ -1,91 +1,135 @@
-"""Unit tests for resilient GitHub REST fallback, sanity guards, and strict ownership separation."""
+"""V3 P0 Data Integrity, Pagination, Partial-Failure Atomic Fallback, Idempotency & Isolation Tests."""
 
 from __future__ import annotations
 
+import json
 import sys
 import unittest
+import urllib.parse
+from datetime import date
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from profile_builder.fetch import default_snapshot, fetch_profile_snapshot
+from profile_builder.fetch import _aggregate_metrics, default_snapshot, fetch_profile_snapshot
 
 
-class TestFetchFallbackAndTruthfulness(unittest.TestCase):
-    def test_total_api_outage_preserves_existing_snapshot(self) -> None:
-        seed = default_snapshot()
-        seed["profile"]["public_repos"] = 28
-        seed["profile"]["owned_original_repos"] = 19
-        seed["upstream_spotlight"]["merged_prs"] = 88
-        seed["upstream_spotlight"]["stars"] = 1105
+class TestFetchV3DataIntegrity(unittest.TestCase):
+    def test_total_outage_preserves_entire_snapshot_and_date(self) -> None:
+        seed = default_snapshot(date(2026, 11, 30))
+        seed["sources"]["user_profile"]["public_repos"] = 28
+        seed["sources"]["brimdeck_prs"]["merged_prs"] = 88
+        months = [f"2026-{m:02d}" for m in range(1, 13)]
+        seed["sources"]["public_commits"]["monthly_by_ym"] = {f"2026-{m:02d}": m * 5 for m in range(1, 13)}
+        seed["metrics"] = _aggregate_metrics(seed["sources"], months, seed["metrics"])
 
-        result = fetch_profile_snapshot(existing=seed, token=None, getter=lambda _ep, token=None: None)
-        self.assertEqual(result, seed)
+        out = fetch_profile_snapshot(
+            existing=seed,
+            token=None,
+            getter=lambda _ep, token=None: None,
+            reference_date=date(2026, 12, 1),
+            pacer_interval=0.0,
+        )
+        self.assertEqual(out, seed)
 
-    def test_incomplete_search_results_rejected_without_clobbering(self) -> None:
-        seed = default_snapshot()
-        seed["upstream_spotlight"]["merged_prs"] = 88
-        seed["open_source"]["total_merged_external_prs"] = 88
+    def test_partial_monthly_commit_failure_is_atomic_and_never_corrupts_history(self) -> None:
+        seed = default_snapshot(date(2026, 11, 30))
+        prev_months = ["2025-12"] + [f"2026-{m:02d}" for m in range(1, 12)]
+        prev_counts = [0, 0, 2, 25, 82, 15, 0, 0, 0, 30, 507, 211]
+        seed["sources"]["public_commits"]["monthly_by_ym"] = dict(zip(prev_months, prev_counts))
+        seed["metrics"]["window_months"] = prev_months
+        seed["metrics"]["monthly_commits"] = prev_counts
+        seed["metrics"]["public_commits_12m"] = sum(prev_counts)
 
-        def fake_get(endpoint: str, token=None):
-            if endpoint.startswith("search/issues"):
-                return {"total_count": 0, "incomplete_results": True, "items": []}
+        def partial_fail(ep: str, token=None):
+            if ep.startswith("search/commits"):
+                if "2026-10" in ep:
+                    return {"total_count": 0, "incomplete_results": True, "items": []}  # MUST reject!
+                return {"total_count": 99, "incomplete_results": False, "items": []}
             return None
 
-        result = fetch_profile_snapshot(existing=seed, token=None, getter=fake_get)
-        self.assertEqual(result["upstream_spotlight"]["merged_prs"], 88)
-        self.assertEqual(result["open_source"]["total_merged_external_prs"], 88)
+        out = fetch_profile_snapshot(
+            existing=seed,
+            token=None,
+            getter=partial_fail,
+            reference_date=date(2026, 12, 1),
+            refresh_history=True,
+            pacer_interval=0.0,
+        )
+        # Because 2026-10 returned incomplete_results=True, ENTIRE 12-month history must stay intact!
+        self.assertEqual(out["metrics"]["monthly_commits"], prev_counts)
+        self.assertEqual(out["metrics"]["public_commits_12m"], sum(prev_counts))
 
-    def test_sanity_guard_refuses_zero_drop_and_excludes_forks_from_owned_stars(self) -> None:
-        seed = default_snapshot()
-        seed["upstream_spotlight"]["merged_prs"] = 88
+    def test_brimdeck_prs_strictly_separated_from_external_prs_and_legitimate_zero_open_allowed(self) -> None:
+        seed = default_snapshot(date(2026, 11, 30))
+        seed["sources"]["brimdeck_prs"]["open_prs"] = 8
+        seed["sources"]["brimdeck_prs"]["merged_prs"] = 88
 
-        def fake_get(endpoint: str, token=None):
-            if endpoint == "users/Koooki3":
-                return {"login": "Koooki3", "public_repos": 3, "followers": 5}
-            if endpoint.startswith("users/Koooki3/repos"):
+        def fake_get(ep: str, token=None):
+            uep = urllib.parse.unquote(ep)
+            if uep == "users/Koooki3":
+                return {"login": "Koooki3", "public_repos": 2, "followers": 2}
+            if uep.startswith("users/Koooki3/repos") and "page=1" in uep:
                 return [
-                    {
-                        "name": "LEVI",
-                        "full_name": "Koooki3/LEVI",
-                        "fork": False,
-                        "stargazers_count": 3,
-                        "forks_count": 1,
-                        "language": "Python",
-                        "license": {"spdx_id": "Apache-2.0"},
-                        "pushed_at": "2026-11-19T00:00:00Z",
-                        "owner": {"login": "Koooki3"},
-                    },
-                    {
-                        "name": "BrimDeck",
-                        "full_name": "Koooki3/BrimDeck",
-                        "fork": True,  # Fork MUST be excluded from owned counts & owned stars
-                        "stargazers_count": 999,
-                        "forks_count": 50,
-                        "language": "C#",
-                        "pushed_at": "2026-11-30T00:00:00Z",
-                        "owner": {"login": "Koooki3"},
-                    },
+                    {"name": "LEVI", "full_name": "Koooki3/LEVI", "fork": False, "stargazers_count": 4, "forks_count": 0, "language": "Python", "license": {"spdx_id": "Apache-2.0"}, "owner": {"login": "Koooki3"}},
+                    {"name": "BrimDeck", "full_name": "Koooki3/BrimDeck", "fork": True, "stargazers_count": 999, "forks_count": 10, "language": "C#", "owner": {"login": "Koooki3"}},
                 ]
-            if endpoint == "repos/MoFeng2223/BrimDeck":
-                return {
-                    "full_name": "MoFeng2223/BrimDeck",
-                    "stargazers_count": 1200,
-                    "forks_count": 110,
-                    "language": "C#",
-                    "license": {"spdx_id": "Apache-2.0"},
-                }
-            if "repo:MoFeng2223/BrimDeck" in endpoint and "is:merged" in endpoint:
+            if uep == "repos/MoFeng2223/BrimDeck":
+                return {"full_name": "MoFeng2223/BrimDeck", "stargazers_count": 1150, "forks_count": 110, "language": "C#", "license": {"spdx_id": "Apache-2.0"}}
+            if "repo:MoFeng2223/BrimDeck" in uep and "is:merged" in uep:
+                return {"total_count": 88, "incomplete_results": False, "items": [
+                    {"html_url": "https://github.com/MoFeng2223/BrimDeck/pull/1", "closed_at": "2026-11-10T00:00:00Z"}
+                ]}
+            if "repo:MoFeng2223/BrimDeck" in uep and "is:open" in uep:
+                # Verified 0 open PRs MUST update to 0 (never stuck at 8!)
                 return {"total_count": 0, "incomplete_results": False, "items": []}
+            if "-user:Koooki3" in uep and "is:merged" in uep:
+                # External PRs total = 95 (> BrimDeck's 88!)
+                return {"total_count": 95, "incomplete_results": False, "items": [
+                    {"html_url": "https://github.com/other/repo/pull/1", "repository_url": "https://api.github.com/repos/other/repo", "closed_at": "2026-11-12T00:00:00Z"}
+                ]}
+            if "-user:Koooki3" in uep and "is:open" in uep:
+                return {"total_count": 2, "incomplete_results": False, "items": []}
+            if uep.startswith("search/commits"):
+                # Must exclude self-profile repo Koooki3/Koooki3!
+                self.assertIn("-repo:Koooki3/Koooki3", uep)
+                return {"total_count": 10, "incomplete_results": False, "items": []}
             return None
 
-        result = fetch_profile_snapshot(existing=seed, token=None, getter=fake_get)
-        # Only non-fork owned repo counted, and fork/upstream stars never leak into owned_stars
-        self.assertEqual(result["profile"]["owned_original_repos"], 1)
-        self.assertEqual(result["profile"]["owned_stars"], 3)
-        self.assertEqual(result["upstream_spotlight"]["stars"], 1200)
-        # Sanity guard blocks transient 88 -> 0 drop
-        self.assertEqual(result["upstream_spotlight"]["merged_prs"], 88)
+        out = fetch_profile_snapshot(
+            existing=seed,
+            token=None,
+            getter=fake_get,
+            reference_date=date(2026, 12, 1),
+            pacer_interval=0.0,
+        )
+        # Strict separation: BrimDeck = 88 merged / 0 open, External = 95 merged / 2 open
+        self.assertEqual(out["metrics"]["brimdeck_merged_prs"], 88)
+        self.assertEqual(out["metrics"]["brimdeck_open_prs"], 0)
+        self.assertEqual(out["metrics"]["external_merged_prs"], 95)
+        self.assertEqual(out["metrics"]["external_open_prs"], 2)
+        # Fork stars NEVER leak into owned_stars
+        self.assertEqual(out["metrics"]["owned_original_repos"], 1)
+        self.assertEqual(out["metrics"]["owned_stars"], 4)
+        self.assertEqual(out["metrics"]["public_commits_12m"], 120)
+
+    def test_unchanged_data_does_not_mutate_updated_date_idempotency(self) -> None:
+        seed = default_snapshot(date(2026, 11, 20))
+        prev_months = ["2025-12"] + [f"2026-{m:02d}" for m in range(1, 12)]
+        seed["sources"]["public_commits"]["monthly_by_ym"] = {m: 0 for m in prev_months}
+        seed["metrics"]["window_months"] = prev_months
+        seed["metrics"]["monthly_commits"] = [0] * 12
+        seed["metrics"]["monthly_brimdeck_prs"] = [0] * 12
+
+        out = fetch_profile_snapshot(
+            existing=seed,
+            token=None,
+            getter=lambda _ep, token=None: None,
+            reference_date=date(2026, 12, 15),
+            pacer_interval=0.0,
+        )
+        self.assertEqual(out["updated_date"], "2026-11-20")
+        self.assertEqual(json.dumps(out, sort_keys=True), json.dumps(seed, sort_keys=True))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""Deterministic, idempotent V2 build orchestrator for Koooki3 GitHub Profile."""
+"""V3 Deterministic build orchestrator with inline README metric sync and snapshot idempotency."""
 
 from __future__ import annotations
 
@@ -29,16 +29,17 @@ def write_if_changed(path: Path, content: str) -> bool:
 
 
 def sync_readme_metrics(readme_text: str, snapshot: dict[str, Any]) -> str:
-    """Update inline live metric markers inside README.md without touching editorial copy."""
-    prof = snapshot.get("profile", {})
-    up = snapshot.get("upstream_spotlight", {})
-    oss = snapshot.get("open_source", {})
+    """Update scope-consistent inline live metric markers inside README.md."""
+    m = snapshot.get("metrics", {})
     replacements = {
-        "BRIMDECK_MERGED_PRS": str(int(up.get("merged_prs", 0))),
-        "BRIMDECK_STARS": format_count(int(up.get("stars", 0))),
-        "OWNED_REPOS": str(int(prof.get("owned_original_repos", 0))),
-        "PUBLIC_REPOS": str(int(prof.get("public_repos", 0))),
-        "OPEN_EXTERNAL_PRS": str(int(oss.get("total_open_external_prs", 0))),
+        "BRIMDECK_MERGED_PRS": str(int(m.get("brimdeck_merged_prs", 0))),
+        "BRIMDECK_OPEN_PRS": str(int(m.get("brimdeck_open_prs", 0))),
+        "BRIMDECK_STARS": format_count(int(m.get("brimdeck_stars", 0))),
+        "EXTERNAL_MERGED_PRS": str(int(m.get("external_merged_prs", 0))),
+        "EXTERNAL_OPEN_PRS": str(int(m.get("external_open_prs", 0))),
+        "OWNED_REPOS": str(int(m.get("owned_original_repos", 0))),
+        "PUBLIC_REPOS": str(int(m.get("public_repos", 0))),
+        "PUBLIC_COMMITS_12M": str(int(m.get("public_commits_12m", 0))),
     }
     updated = readme_text
     for key, val in replacements.items():
@@ -53,10 +54,11 @@ def build_profile(
     output_dir: Path = DEFAULT_OUTPUT_DIR,
     readme_path: Path | None = DEFAULT_README_PATH,
     check_only: bool = False,
+    refresh_history: bool = False,
 ) -> dict[str, list[str]]:
-    """Fetch (unless offline), render V2 SVGs, and sync inline README metric markers."""
+    """Fetch (unless offline), render V3 SVGs, and sync inline README metric markers."""
     existing = load_snapshot(snapshot_path)
-    snapshot = existing if offline else fetch_profile_snapshot(existing=existing)
+    snapshot = existing if offline else fetch_profile_snapshot(existing=existing, refresh_history=refresh_history)
 
     changed: list[str] = []
     unchanged: list[str] = []
@@ -83,14 +85,12 @@ def build_profile(
                 else:
                     unchanged.append(filename)
 
-    # Prune obsolete V1 SVGs when regenerating cleanly
     if not check_only and output_dir.exists():
         for stale in sorted(output_dir.glob("*.svg")):
             if stale.name not in expected_names:
                 stale.unlink()
                 changed.append(f"removed:{stale.name}")
 
-    # Sync inline README.md metric markers cleanly
     if readme_path is not None and readme_path.exists():
         raw_readme = readme_path.read_text(encoding="utf-8")
         synced = sync_readme_metrics(raw_readme, snapshot)
@@ -105,13 +105,14 @@ def build_profile(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Build Koooki3 V2 GitHub Profile assets.")
+    parser = argparse.ArgumentParser(description="Build Koooki3 V3 GitHub Profile assets.")
     parser.add_argument("--offline", action="store_true", help="Render strictly from data/profile_snapshot.json.")
     parser.add_argument("--check", action="store_true", help="Verify generated assets match snapshot without writing.")
+    parser.add_argument("--refresh-history", action="store_true", help="Force full 12-month commit history reconciliation.")
     args = parser.parse_args(argv)
 
-    summary = build_profile(offline=args.offline, check_only=args.check)
-    print(f"Profile V2 build complete: {len(summary['changed'])} changed, {len(summary['unchanged'])} unchanged.")
+    summary = build_profile(offline=args.offline, check_only=args.check, refresh_history=args.refresh_history)
+    print(f"Profile V3 build complete: {len(summary['changed'])} changed, {len(summary['unchanged'])} unchanged.")
     if args.check and summary["changed"]:
         print("Stale assets detected:", ", ".join(summary["changed"]), file=sys.stderr)
         return 1

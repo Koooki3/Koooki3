@@ -1,10 +1,16 @@
-"""Static Signal-Processing Data Visualization: Discrete Fourier Shipping Signal + Repo Constellation.
+"""V3 Signal Processing Data Visualization — Split into two mobile-legible 400x216 static panels.
 
-Mathematically maps real 12-month GitHub REST data:
-- Primary visual layer: Exact discrete monthly data stems & nodes (truth-first).
-- Secondary visual layer: Subtle real Discrete Fourier Transform (DFT, k=0..4) harmonic envelope.
-- Right panel: Polar Repository & Upstream Constellation driven strictly by real snapshot counts.
-- Strictly STATIC (0 animations) to preserve calm gallery cadence and mobile battery.
+Panel A (signal-commits-{light,dark}.svg, 400x216):
+- Layer 1 (Observed Data — Primary): 100% LINEAR scale discrete monthly stems & nodes for real
+  12-month public default-branch commits (excluding Koooki3/Koooki3). Zero nonlinear distortion.
+- Layer 2 (Statistical Trend — Secondary): Lanczos-tapered symmetric Type-II DCT (k <= 3) low-pass
+  envelope (mirror-extended -> ZERO periodic boundary wraparound artifact!).
+- Hard minimum font-size >= 13px so on 375px mobile (scale 0.858x) every label stays >= 11.1px!
+
+Panel B (signal-map-{light,dark}.svg, 400x216):
+- Honestly titled 'Curated Ecosystem' (not pretending to be an auto-graph of all 28 repos).
+- Strictly separates BrimDeck-specific merged PRs (metrics.brimdeck_merged_prs) from total external
+  PRs and owned repository counts.
 """
 
 from __future__ import annotations
@@ -13,210 +19,256 @@ import math
 from typing import Any
 
 from .svg_primitives import esc, format_count, svg_open_v2
-from .tokens import CANVAS_WIDTH, FONT_MONO, FONT_SANS, ThemeTokens
+from .tokens import FONT_MONO, FONT_SANS, ThemeTokens
 
-SIGNAL_W = CANVAS_WIDTH
-SIGNAL_H = 188
+PANEL_W = 400
+PANEL_H = 216
 
 
-def _dft_lowpass_curve(samples: list[float], max_k: int, out_steps: int) -> list[tuple[float, float]]:
-    """Compute real Discrete Fourier Transform low-pass reconstruction on [0, N-1]."""
+def dct2_symmetric_trend(samples: list[float], max_k: int = 3, out_steps: int = 66) -> list[tuple[float, float]]:
+    """Compute Lanczos-tapered Type-II DCT (mirror-symmetric extension -> zero periodic wraparound)."""
     n = len(samples)
     if n == 0:
         return []
-    # Compute DFT coefficients X[k]
-    re = [0.0] * (max_k + 1)
-    im = [0.0] * (max_k + 1)
+    # Exact Type-II DCT coefficients C[k]
+    coeffs: list[float] = []
     for k in range(max_k + 1):
-        for i, val in enumerate(samples):
-            ang = 2.0 * math.pi * k * i / n
-            re[k] += val * math.cos(ang)
-            im[k] -= val * math.sin(ang)
-        re[k] /= n
-        im[k] /= n
+        s = sum(samples[i] * math.cos(math.pi * k * (i + 0.5) / n) for i in range(n))
+        scale = (1.0 / n) if k == 0 else (2.0 / n)
+        # Gentle raised-cosine Lanczos sigma taper on higher modes to suppress Gibbs ringing
+        sigma = 1.0 if k == 0 else math.sin(math.pi * k / (max_k + 1)) / (math.pi * k / (max_k + 1))
+        coeffs.append(s * scale * sigma)
 
-    # Reconstruct continuous envelope
+    # Reconstruct continuous smooth trend across [0, n-1]
     pts: list[tuple[float, float]] = []
-    for s in range(out_steps + 1):
-        t = (n - 1) * (s / out_steps)
-        y = re[0]
+    for step in range(out_steps + 1):
+        t = (n - 1) * (step / out_steps)
+        val = coeffs[0]
         for k in range(1, max_k + 1):
-            ang = 2.0 * math.pi * k * t / n
-            factor = 1.0 if (k == n / 2) else 2.0
-            y += factor * (re[k] * math.cos(ang) - im[k] * math.sin(ang))
-        pts.append((t, max(0.0, y)))
+            val += coeffs[k] * math.cos(math.pi * k * (t + 0.5) / n)
+        pts.append((t, max(0.0, val)))
     return pts
 
 
-def render_signal_v2(theme: ThemeTokens, snapshot: dict[str, Any]) -> str:
-    """Render static borderless DFT Shipping Signal + Repository Constellation SVG."""
-    w, h = SIGNAL_W, SIGNAL_H
-    pfx = f"sig2-{theme.name}"
+def _nice_ceiling(val: int) -> int:
+    if val <= 10:
+        return max(10, val)
+    if val <= 50:
+        return int(math.ceil(val / 10) * 10)
+    if val <= 200:
+        return int(math.ceil(val / 50) * 50)
+    return int(math.ceil(val / 100) * 100)
 
-    prof = snapshot.get("profile", {})
-    oss = snapshot.get("open_source", {})
-    up = snapshot.get("upstream_spotlight", {})
-    cadence = snapshot.get("activity_cadence", {})
 
-    months: list[str] = list(cadence.get("months") or [])
-    counts: list[int] = [int(c) for c in (cadence.get("counts") or [])]
-    owned_n = int(prof.get("owned_original_repos", 0))
-    public_n = int(prof.get("public_repos", 0))
-    merged_prs = int(oss.get("total_merged_external_prs", 0))
-    open_prs = int(oss.get("total_open_external_prs", 0))
-    up_stars = int(up.get("stars", 0))
+def render_signal_commits_v3(theme: ThemeTokens, snapshot: dict[str, Any]) -> str:
+    """Render Panel A (400x216, STATIC): Linear Observed Public Commits + Symmetric DCT-II Trend."""
+    w, h = PANEL_W, PANEL_H
+    pfx = f"sc3-{theme.name}"
+    metrics = snapshot.get("metrics", {})
+    months: list[str] = list(metrics.get("window_months") or [])
+    counts: list[int] = [int(c) for c in (metrics.get("monthly_commits") or [])]
+    total_12m = int(metrics.get("public_commits_12m", sum(counts)))
 
     defs = (
         "<defs>"
-        f'<clipPath id="{pfx}-clip"><rect x="0" y="0" width="{w}" height="{h}"/></clipPath>'
-        f'<linearGradient id="{pfx}-dft-fill" x1="0%" y1="0%" x2="0%" y2="100%">'
-        f'<stop offset="0%" stop-color="{theme.ribbon_ice}" stop-opacity="{"0.24" if theme.name == "dark" else "0.20"}"/>'
+        f'<clipPath id="{pfx}-clip"><rect x="0" y="0" width="{w}" height="{h}" rx="14"/></clipPath>'
+        f'<linearGradient id="{pfx}-trend-fill" x1="0%" y1="0%" x2="0%" y2="100%">'
+        f'<stop offset="0%" stop-color="{theme.ribbon_ice}" stop-opacity="{"0.20" if theme.name == "dark" else "0.16"}"/>'
         f'<stop offset="100%" stop-color="{theme.ribbon_violet}" stop-opacity="0"/>'
         "</linearGradient>"
-        f'<linearGradient id="{pfx}-dft-stroke" x1="0%" y1="0%" x2="100%" y2="0%">'
+        f'<linearGradient id="{pfx}-trend-stroke" x1="0%" y1="0%" x2="100%" y2="0%">'
         f'<stop offset="0%" stop-color="{theme.accent_ice}"/>'
         f'<stop offset="100%" stop-color="{theme.accent_violet}"/>'
         "</linearGradient>"
-        f'<radialGradient id="{pfx}-orb" cx="82%" cy="54%" r="24%">'
-        f'<stop offset="0%" stop-color="{theme.ribbon_violet}" stop-opacity="{"0.16" if theme.name == "dark" else "0.12"}"/>'
-        f'<stop offset="100%" stop-color="{theme.ribbon_ice}" stop-opacity="0"/>'
-        "</radialGradient>"
         "</defs>"
     )
 
-    # Open editorial framing (top/bottom delicate rules + center vertical divider — no closed box!)
     frame = (
-        f'<rect x="0" y="0" width="{w}" height="{h}" fill="url(#{pfx}-orb)"/>'
-        f'<line x1="18" y1="1" x2="{w - 18}" y2="1" stroke="{theme.hairline}" stroke-opacity="0.45" stroke-width="0.8"/>'
-        f'<line x1="510" y1="18" x2="510" y2="{h - 18}" stroke="{theme.hairline}" stroke-opacity="0.45" stroke-width="0.8" stroke-dasharray="2 4"/>'
-        f'<line x1="18" y1="{h - 1}" x2="{w - 18}" y2="{h - 1}" stroke="{theme.hairline}" stroke-opacity="0.45" stroke-width="0.8"/>'
+        f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="14" '
+        f'fill="{theme.surface_soft}" fill-opacity="{theme.surface_soft_opacity}" '
+        f'stroke="{theme.hairline}" stroke-opacity="{theme.hairline_opacity}" stroke-width="1"/>'
     )
 
-    # LEFT ZONE (x: 18..490): Discrete Monthly Stems (primary) + DFT Harmonic Envelope (secondary)
-    gx0, gx1 = 28.0, 482.0
-    gy_base, gy_top = 148.0, 62.0
+    # Header (>= 13px mobile-safe typography!)
+    header = (
+        f'<text x="18" y="30" font-family="{FONT_SANS}" font-size="16" font-weight="700" '
+        f'fill="{theme.ink_primary}">Public Commits</text>'
+        f'<text x="{w - 18}" y="30" text-anchor="end" font-family="{FONT_MONO}" font-size="13.5" font-weight="600" '
+        f'fill="{theme.accent_ice}">{total_12m} / 12m</text>'
+        f'<line x1="18" y1="42" x2="{w - 18}" y2="42" stroke="{theme.hairline}" stroke-opacity="0.45" stroke-width="0.8"/>'
+    )
+
+    # Plot bounds (strict linear scale with generous Y-tick breathing room!)
+    gx0, gx1 = 56.0, float(w - 22)
+    gy_base, gy_top = 172.0, 66.0
     gh = gy_base - gy_top
 
-    left_parts = [
-        f'<text x="18" y="28" font-family="{FONT_SANS}" font-size="15.5" font-weight="700" '
-        f'fill="{theme.ink_primary}">Public Shipping Signal</text>',
-        f'<text x="490" y="27.5" text-anchor="end" font-family="{FONT_MONO}" font-size="11.5" '
-        f'fill="{theme.ink_muted}">Discrete stems + DFT(k≤4) envelope</text>',
-        # Subtle baseline & mid reference grid
-        f'<line x1="{gx0:.1f}" y1="{gy_base:.1f}" x2="{gx1:.1f}" y2="{gy_base:.1f}" '
-        f'stroke="{theme.hairline}" stroke-opacity="0.72" stroke-width="1"/>',
-        f'<line x1="{gx0:.1f}" y1="{gy_base - gh * 0.5:.1f}" x2="{gx1:.1f}" y2="{gy_base - gh * 0.5:.1f}" '
-        f'stroke="{theme.hairline}" stroke-opacity="0.32" stroke-width="0.8" stroke-dasharray="3 4"/>',
-    ]
-
+    parts: list[str] = []
     if counts and len(counts) == 12:
-        # Gentle power compression solely for display readability while preserving exact value labels
-        max_v = max(counts) or 1
-        norm = [(c / max_v) ** 0.65 if c > 0 else 0.0 for c in counts]
-        dft_pts = _dft_lowpass_curve(norm, max_k=4, out_steps=72)
+        trend_pts = dct2_symmetric_trend([float(c) for c in counts], max_k=3, out_steps=66)
+        raw_max = max(max(counts), max((y for _, y in trend_pts), default=0.0))
+        y_ceil = _nice_ceiling(int(math.ceil(raw_max * 1.04)))
+        y_mid = y_ceil // 2
 
-        def to_xy(t_idx: float, norm_y: float) -> tuple[float, float]:
-            px = gx0 + (t_idx / 11.0) * (gx1 - gx0)
-            py = gy_base - min(1.04, max(0.0, norm_y)) * gh
-            return px, py
-
-        # Secondary translucent DFT harmonic ribbon
-        poly_pts = [to_xy(t, y) for t, y in dft_pts]
-        line_d = "M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in poly_pts)
-        area_d = f"{line_d} L{gx1:.1f},{gy_base:.1f} L{gx0:.1f},{gy_base:.1f} Z"
-        left_parts.append(f'<path d="{area_d}" fill="url(#{pfx}-dft-fill)"/>')
-        left_parts.append(
-            f'<path d="{line_d}" fill="none" stroke="url(#{pfx}-dft-stroke)" '
-            f'stroke-width="1.4" stroke-opacity="0.46"/>'
-        )
-
-        # Primary high-contrast discrete monthly data stems & nodes
-        for i, val in enumerate(counts):
-            px, py = to_xy(float(i), norm[i])
-            c_node = theme.accent_ice if i < 9 else theme.accent_violet
-            if val > 0:
-                left_parts.append(
-                    f'<line x1="{px:.1f}" y1="{gy_base:.1f}" x2="{px:.1f}" y2="{py:.1f}" '
-                    f'stroke="{c_node}" stroke-width="2.1" stroke-linecap="round"/>'
-                )
-                left_parts.append(
-                    f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.2" fill="{theme.github_canvas}" '
-                    f'stroke="{c_node}" stroke-width="2"/>'
-                )
-                # Explicit numeric callouts on significant peaks (truth-first)
-                if val >= 20 or i == 11:
-                    left_parts.append(
-                        f'<text x="{px:.1f}" y="{py - 9:.1f}" text-anchor="middle" '
-                        f'font-family="{FONT_MONO}" font-size="11" font-weight="700" '
-                        f'fill="{c_node}">{val}</text>'
-                    )
-            else:
-                left_parts.append(
-                    f'<circle cx="{px:.1f}" cy="{gy_base:.1f}" r="2.2" fill="{theme.hairline}" opacity="0.7"/>'
-                )
-
-        # Clean month axis ticks
-        for idx in (0, 6, 11):
-            px, _ = to_xy(float(idx), 0.0)
-            anchor = "start" if idx == 0 else ("end" if idx == 11 else "middle")
-            left_parts.append(
-                f'<text x="{px:.1f}" y="168" text-anchor="{anchor}" '
-                f'font-family="{FONT_MONO}" font-size="11" fill="{theme.ink_muted}">{esc(months[idx])}</text>'
+        # Linear Y-axis reference lines & >= 13px ticks
+        for tick_val, ty in ((0, gy_base), (y_mid, gy_base - gh * 0.5), (y_ceil, gy_top)):
+            dash = "" if tick_val == 0 else ' stroke-dasharray="3 4"'
+            op = "0.75" if tick_val == 0 else "0.35"
+            parts.append(
+                f'<line x1="{gx0:.1f}" y1="{ty:.1f}" x2="{gx1:.1f}" y2="{ty:.1f}" '
+                f'stroke="{theme.hairline}" stroke-opacity="{op}" stroke-width="0.9"{dash}/>'
+                f'<text x="{gx0 - 7:.1f}" y="{ty + 4.5:.1f}" text-anchor="end" '
+                f'font-family="{FONT_MONO}" font-size="13" fill="{theme.ink_muted}">{tick_val}</text>'
             )
 
-    # RIGHT ZONE (x: 530..814): Polar Repository & Upstream Constellation (generous right margin)
-    rcx, rcy = 652.0, 108.0
-    right_parts = [
-        f'<text x="530" y="28" font-family="{FONT_SANS}" font-size="15.5" font-weight="700" '
-        f'fill="{theme.ink_primary}">Constellation</text>',
-        f'<text x="814" y="27.5" text-anchor="end" font-family="{FONT_MONO}" font-size="11.5" '
-        f'fill="{theme.ink_muted}">{owned_n} owned · {public_n} pub</text>',
-        # Concentric polar orbits (inner = owned repos, outer dashed = upstream OSS)
-        f'<circle cx="{rcx:.0f}" cy="{rcy:.0f}" r="36" fill="none" stroke="{theme.accent_ice}" '
-        f'stroke-opacity="0.34" stroke-width="1"/>',
-        f'<circle cx="{rcx:.0f}" cy="{rcy:.0f}" r="58" fill="none" stroke="{theme.accent_violet}" '
-        f'stroke-opacity="0.42" stroke-width="1" stroke-dasharray="4 4"/>',
-        # Radial spokes
-        f'<line x1="{rcx:.0f}" y1="{rcy:.0f}" x2="{rcx - 32:.0f}" y2="{rcy - 16:.0f}" stroke="{theme.accent_ice}" stroke-opacity="0.35" stroke-width="1"/>',
-        f'<line x1="{rcx:.0f}" y1="{rcy:.0f}" x2="{rcx - 30:.0f}" y2="{rcy + 20:.0f}" stroke="{theme.accent_ice}" stroke-opacity="0.35" stroke-width="1"/>',
-        f'<line x1="{rcx:.0f}" y1="{rcy:.0f}" x2="{rcx + 50:.0f}" y2="{rcy - 30:.0f}" stroke="{theme.accent_violet}" stroke-opacity="0.45" stroke-width="1"/>',
-        # Core node: Koooki3
-        f'<circle cx="{rcx:.0f}" cy="{rcy:.0f}" r="15" fill="{theme.pill_ice_bg}" fill-opacity="{theme.pill_ice_opacity}" '
-        f'stroke="{theme.accent_ice}" stroke-width="1.4"/>',
-        f'<text x="{rcx:.0f}" y="{rcy + 4.5:.0f}" text-anchor="middle" font-family="{FONT_MONO}" '
-        f'font-size="12" font-weight="700" fill="{theme.accent_ice}">{owned_n}</text>',
-        # Owned satellite 1: LEVI
-        f'<circle cx="{rcx - 32:.0f}" cy="{rcy - 16:.0f}" r="5" fill="{theme.accent_ice}"/>',
-        f'<text x="{rcx - 42:.0f}" y="{rcy - 12:.0f}" text-anchor="end" font-family="{FONT_MONO}" '
-        f'font-size="11.5" font-weight="600" fill="{theme.ink_primary}">LEVI</text>',
-        # Owned satellite 2: Agent Ecosystem (3 repos)
-        f'<circle cx="{rcx - 30:.0f}" cy="{rcy + 20:.0f}" r="4.8" fill="{theme.accent_ice}" opacity="0.85"/>',
-        f'<text x="{rcx - 40:.0f}" y="{rcy + 24:.0f}" text-anchor="end" font-family="{FONT_MONO}" '
-        f'font-size="11.5" font-weight="600" fill="{theme.ink_secondary}">Agents (3)</text>',
-        # Outer Upstream Satellite: BrimDeck (distinct violet ring, clearly marked Upstream!)
-        f'<circle cx="{rcx + 50:.0f}" cy="{rcy - 30:.0f}" r="7" fill="{theme.pill_violet_bg}" '
-        f'stroke="{theme.accent_violet}" stroke-width="1.6"/>',
-        f'<circle cx="{rcx + 50:.0f}" cy="{rcy - 30:.0f}" r="2.8" fill="{theme.accent_violet}"/>',
-        f'<text x="{rcx + 62:.0f}" y="{rcy - 33:.0f}" font-family="{FONT_MONO}" font-size="11.5" '
-        f'font-weight="700" fill="{theme.accent_violet}">BrimDeck</text>',
-        f'<text x="{rcx + 62:.0f}" y="{rcy - 19:.0f}" font-family="{FONT_MONO}" font-size="10.2" '
-        f'fill="{theme.ink_muted}">{merged_prs} PRs · ★{format_count(up_stars)}</text>',
-        # Bottom live open PRs summary
-        f'<text x="{rcx + 62:.0f}" y="{rcy + 44:.0f}" font-family="{FONT_MONO}" font-size="10.5" '
-        f'fill="{theme.ink_muted}">{open_prs} open PRs</text>',
-    ]
+        def to_xy(t_idx: float, val: float) -> tuple[float, float]:
+            px = gx0 + (t_idx / 11.0) * (gx1 - gx0)
+            py = gy_base - (max(0.0, min(float(y_ceil), val)) / y_ceil) * gh
+            return px, py
+
+        # Layer 2 (Secondary): Lanczos-tapered symmetric DCT-II trend envelope
+        poly = [to_xy(t, y) for t, y in trend_pts]
+        line_d = "M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in poly)
+        area_d = f"{line_d} L{gx1:.1f},{gy_base:.1f} L{gx0:.1f},{gy_base:.1f} Z"
+        parts.append(f'<path d="{area_d}" fill="url(#{pfx}-trend-fill)"/>')
+        parts.append(
+            f'<path d="{line_d}" fill="none" stroke="url(#{pfx}-trend-stroke)" '
+            f'stroke-width="1.6" stroke-opacity="0.48"/>'
+        )
+
+        # Layer 1 (Primary): Exact linear observed discrete monthly stems & nodes
+        peak_val = max(counts)
+        for i, val in enumerate(counts):
+            px, py = to_xy(float(i), float(val))
+            col = theme.accent_ice if i < 9 else theme.accent_violet
+            if val > 0:
+                parts.append(
+                    f'<line x1="{px:.1f}" y1="{gy_base:.1f}" x2="{px:.1f}" y2="{py:.1f}" '
+                    f'stroke="{col}" stroke-width="2.4" stroke-linecap="round"/>'
+                )
+                parts.append(
+                    f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.0" fill="{theme.github_canvas}" '
+                    f'stroke="{col}" stroke-width="2.1"/>'
+                )
+                # Label the highest peak clearly without colliding with right border
+                if val == peak_val and val > 0:
+                    tx = min(gx1 - 12, max(gx0 + 14, px))
+                    parts.append(
+                        f'<text x="{tx:.1f}" y="{max(58.0, py - 9):.1f}" text-anchor="middle" '
+                        f'font-family="{FONT_MONO}" font-size="13" font-weight="700" fill="{col}">{val}</text>'
+                    )
+            else:
+                # Visually distinct hollow dot for verified 0 months
+                parts.append(
+                    f'<circle cx="{px:.1f}" cy="{gy_base:.1f}" r="2.6" fill="{theme.surface_soft}" '
+                    f'stroke="{theme.hairline}" stroke-width="1.2"/>'
+                )
+
+        # Clean start & end month labels (>= 13px)
+        parts.append(
+            f'<text x="{gx0:.1f}" y="198" text-anchor="start" font-family="{FONT_MONO}" '
+            f'font-size="13" fill="{theme.ink_muted}">{esc(months[0])}</text>'
+        )
+        parts.append(
+            f'<text x="{gx1:.1f}" y="198" text-anchor="end" font-family="{FONT_MONO}" '
+            f'font-size="13" fill="{theme.ink_muted}">{esc(months[-1])}</text>'
+        )
 
     return (
         svg_open_v2(
             w,
             h,
-            "Public Shipping Signal and Repository Constellation",
-            f"12-month discrete public shipping stems with DFT low-pass envelope, plus constellation of {owned_n} owned repos and {merged_prs} merged upstream PRs.",
+            f"Public Default-Branch Commits ({total_12m} over 12 months)",
+            f"Linear discrete monthly stems for {total_12m} public default-branch commits with symmetric DCT-II trend envelope.",
         )
         + defs
         + f'<g clip-path="url(#{pfx}-clip)">'
         + frame
-        + "".join(left_parts)
-        + "".join(right_parts)
+        + header
+        + "".join(parts)
+        + "</g></svg>"
+    )
+
+
+def render_signal_map_v3(theme: ThemeTokens, snapshot: dict[str, Any]) -> str:
+    """Render Panel B (400x216, STATIC): Honestly Labeled Curated Ecosystem Map."""
+    w, h = PANEL_W, PANEL_H
+    pfx = f"sm3-{theme.name}"
+    metrics = snapshot.get("metrics", {})
+
+    owned_n = int(metrics.get("owned_original_repos", 0))
+    public_n = int(metrics.get("public_repos", 0))
+    # STRICT P0 FIX: BrimDeck node strictly uses brimdeck_merged_prs (never external_merged_prs!)
+    brim_prs = int(metrics.get("brimdeck_merged_prs", 0))
+    brim_stars = int(metrics.get("brimdeck_stars", 0))
+    brim_open = int(metrics.get("brimdeck_open_prs", 0))
+
+    defs = (
+        "<defs>"
+        f'<clipPath id="{pfx}-clip"><rect x="0" y="0" width="{w}" height="{h}" rx="14"/></clipPath>'
+        f'<radialGradient id="{pfx}-orb" cx="50%" cy="58%" r="44%">'
+        f'<stop offset="0%" stop-color="{theme.ribbon_violet}" stop-opacity="{"0.16" if theme.name == "dark" else "0.11"}"/>'
+        f'<stop offset="100%" stop-color="{theme.ribbon_ice}" stop-opacity="0"/>'
+        "</radialGradient>"
+        "</defs>"
+    )
+
+    frame = (
+        f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="14" '
+        f'fill="{theme.surface_soft}" fill-opacity="{theme.surface_soft_opacity}" '
+        f'stroke="{theme.hairline}" stroke-opacity="{theme.hairline_opacity}" stroke-width="1"/>'
+        f'<rect x="0.5" y="0.5" width="{w - 1}" height="{h - 1}" rx="14" fill="url(#{pfx}-orb)"/>'
+    )
+
+    cx, cy = 176.0, 124.0
+    content = (
+        f'<text x="18" y="30" font-family="{FONT_SANS}" font-size="16" font-weight="700" '
+        f'fill="{theme.ink_primary}">Curated Ecosystem</text>'
+        f'<text x="{w - 18}" y="30" text-anchor="end" font-family="{FONT_MONO}" font-size="13" '
+        f'fill="{theme.ink_muted}">{owned_n} owned · {public_n} pub</text>'
+        f'<line x1="18" y1="42" x2="{w - 18}" y2="42" stroke="{theme.hairline}" stroke-opacity="0.45" stroke-width="0.8"/>'
+        # Concentric polar orbits: solid inner = owned projects, dashed outer = upstream contribution
+        f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="42" fill="none" stroke="{theme.accent_ice}" stroke-opacity="0.38" stroke-width="1.1"/>'
+        f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="70" fill="none" stroke="{theme.accent_violet}" stroke-opacity="0.46" stroke-width="1.1" stroke-dasharray="4 4"/>'
+        # Spokes
+        f'<line x1="{cx:.0f}" y1="{cy:.0f}" x2="{cx - 38:.0f}" y2="{cy - 18:.0f}" stroke="{theme.accent_ice}" stroke-opacity="0.4" stroke-width="1.2"/>'
+        f'<line x1="{cx:.0f}" y1="{cy:.0f}" x2="{cx - 35:.0f}" y2="{cy + 24:.0f}" stroke="{theme.accent_ice}" stroke-opacity="0.4" stroke-width="1.2"/>'
+        f'<line x1="{cx:.0f}" y1="{cy:.0f}" x2="{cx + 60:.0f}" y2="{cy - 34:.0f}" stroke="{theme.accent_violet}" stroke-opacity="0.52" stroke-width="1.2"/>'
+        # Core node: Owned original repos
+        f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="18" fill="{theme.pill_ice_bg}" fill-opacity="{theme.pill_ice_opacity}" '
+        f'stroke="{theme.accent_ice}" stroke-width="1.5"/>'
+        f'<text x="{cx:.0f}" y="{cy + 5:.0f}" text-anchor="middle" font-family="{FONT_MONO}" font-size="14" font-weight="700" '
+        f'fill="{theme.accent_ice}">{owned_n}</text>'
+        # Owned satellite 1: LEVI
+        f'<circle cx="{cx - 38:.0f}" cy="{cy - 18:.0f}" r="6" fill="{theme.accent_ice}"/>'
+        f'<text x="{cx - 50:.0f}" y="{cy - 13:.0f}" text-anchor="end" font-family="{FONT_MONO}" font-size="14" font-weight="700" '
+        f'fill="{theme.ink_primary}">LEVI</text>'
+        # Owned satellite 2: Agents (3)
+        f'<circle cx="{cx - 35:.0f}" cy="{cy + 24:.0f}" r="5.5" fill="{theme.accent_ice}" opacity="0.88"/>'
+        f'<text x="{cx - 47:.0f}" y="{cy + 29:.0f}" text-anchor="end" font-family="{FONT_MONO}" font-size="13.5" font-weight="600" '
+        f'fill="{theme.ink_secondary}">Agents (3)</text>'
+        # Outer Upstream node: BrimDeck (strictly BrimDeck-specific PRs!)
+        f'<circle cx="{cx + 60:.0f}" cy="{cy - 34:.0f}" r="8" fill="{theme.pill_violet_bg}" '
+        f'stroke="{theme.accent_violet}" stroke-width="1.7"/>'
+        f'<circle cx="{cx + 60:.0f}" cy="{cy - 34:.0f}" r="3.2" fill="{theme.accent_violet}"/>'
+        f'<text x="{cx + 74:.0f}" y="{cy - 38:.0f}" font-family="{FONT_MONO}" font-size="14.5" font-weight="700" '
+        f'fill="{theme.accent_violet}">BrimDeck</text>'
+        f'<text x="{cx + 74:.0f}" y="{cy - 19:.0f}" font-family="{FONT_MONO}" font-size="13" '
+        f'fill="{theme.ink_secondary}">{brim_prs} PRs · ★{format_count(brim_stars)}</text>'
+        f'<text x="{cx + 74:.0f}" y="{cy + 46:.0f}" font-family="{FONT_MONO}" font-size="13" '
+        f'fill="{theme.ink_muted}">Upstream · {brim_open} open</text>'
+    )
+
+    return (
+        svg_open_v2(
+            w,
+            h,
+            "Curated Project Ecosystem Map",
+            f"Curated relationship diagram showing {owned_n} owned repositories (LEVI, 3 Agent tools) and upstream contributions to MoFeng2223/BrimDeck ({brim_prs} merged PRs).",
+        )
+        + defs
+        + f'<g clip-path="url(#{pfx}-clip)">'
+        + frame
+        + content
         + "</g></svg>"
     )

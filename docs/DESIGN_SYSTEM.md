@@ -1,24 +1,20 @@
-# Design System V2 — Genga Signal Atelier
+# Design System V3 — Genga Signal Atelier (Depth, Motion & Data Integrity)
 
-## Evolution from V1 to V2 (ADR)
+## V2 -> V3 Refinements
 
-V1 established reliable data automation and theme tokens, but relied on 11 uniform rounded-rectangle SVG boxes (~420 visible words, zero real product visuals, basic opacity breathing). Following benchmark analysis (`antfu`, `sindresorhus`, `anuraghazra`, `DenverCoder1`, `braydoncoyer`, `lowlighter`, `Platane`, `jh3y`, `egoist`, `charliegerard`) and adversarial evaluation of three V2 concepts:
+Retaining V2's Editorial Portfolio & Living Digital Atelier direction, V3 resolves V2's artistic, data-integrity, motion-gallery, and mobile-legibility gaps without reverting to uniform dashboard cards:
 
-- **Rejected — Kinetic Ink Specimen (Raster APNG/GIF + Table Layout)**: High payload, no native `prefers-reduced-motion` pause, broken mobile stacking.
-- **Rejected — Ultra-Minimal Mono Monograph**: Buries verifiable product proof (`LEVI`, `BrimDeck`) inside collapsed drawers.
-- **Selected — Genga Signal Atelier**: Open borderless editorial canvas combining mathematical generative art, real studio-matted product media, one unified animated architecture topology, and a static DFT signal visualization, cutting initial visible prose by **>65%**.
-
-## Visual Architecture
-
-1. **Hero (`832×228`, Borderless Animated SVG, ~35 KB)**: Open editorial typography paired with an exact 3D perspective-projected `(3,5)` parametric torus knot + conjugate `(2,3)` *genga* wire morphing seamlessly via SMIL `<animate attributeName="d">` + inline `<animateMotion>` orbital tracers.
-2. **Product Showcase Gallery Plates (`832×416` LEVI, `832×306` BrimDeck, WebP)**: Genuine UI screenshots composited onto matching Light (`#F3F6FB`) and Dark (`#131B2A`) studio mats with specular bezels — zero fabricated UI. `BrimDeck` is visually tiered below flagship `LEVI` with explicit upstream ownership attribution (`@MoFeng2223/BrimDeck`).
-3. **Unified Agent Engineering Ecosystem (`832×198`, Animated SVG, ~17 KB)**: Consolidates `agent-profile` → `Engineering-Infrastructure` (`Inspect → Verify → Deliver`) → `skill-loom` into one flowing diagram.
-4. **Engineering Signal & Constellation (`832×188`, Static SVG, ~9 KB)**: Real 12-month monthly data stems as primary layer, subtle real Discrete Fourier Transform (`k ≤ 4`) low-pass envelope as secondary layer, and a polar repository/upstream constellation.
-5. **Progressive Disclosure**: Native `<details><summary>` drawer holds `DeviceInsightPro` (honestly text-linked without fabricated screenshots), `UC-VLA`, `WSArena`, `EasyLatex`, `GeoEveryTP`, and stack index.
-
-## Motion & Accessibility Contract
-
-- **Max 2 animated SVGs** on the page (`hero` + `agent-ecosystem`); `signal` and product plates are 100% static.
-- **Zero `<feGaussianBlur>`, zero `<foreignObject>`, zero `<mpath>`** (prevents Safari/GitHub Camo glitches).
-- **True `prefers-reduced-motion` for SMIL**: Each animated SVG embeds both `<g class="motion-layer">` and `<g class="static-layer">` toggled internally via `@media (prefers-reduced-motion: reduce)` inside `<style>`, avoiding compound `<picture><source>` queries stripped by GitHub's sanitizer.
-- **WCAG AA/AAA**: Verified via sRGB alpha-compositing over `#FFFFFF` and `#0D1117` in `tests/test_tokens_and_wcag.py`.
+1. **Depth-Aware 3D Hero (`832×228`, `~74 KB`, WCAG 2.2.2 `4.0s` finite 60fps settle)**:
+   - Upgrades V2's flat single-path torus knot to 44 painter's-algorithm depth-sorted tubular segments with `stroke-linecap="butt"` occlusion casings (seamless front-over-back crossing), perspective-scaled thickness (`2.1px -> 5.8px`), depth-graded shading, Fresnel specular spines, and subtle cyan/violet edge dispersion on foreground crests.
+   - Smooth 60fps ease-out sculptural settle (`dur="4.0s" repeatCount="1" fill="freeze"`, compliant with WCAG 2.2.2 `<= 5s`) + internal `@media (prefers-reduced-motion: reduce)` switching `.motion-layer` -> `.static-layer`.
+   - Minimum typography inside Hero raised to `17px` (`48px` display name).
+2. **Real Motion Gallery (Lazy-Loaded & Privacy-Audited)**:
+   - **LEVI**: Preserves real Light/Dark Episode 0 viewer plate (`42.6 KB`) and adds an opt-in `<details>` synchronized SO-101 dual-camera dataset clip (`270.8 KB`, 52 frames @ 10fps, relative Markdown path for GitHub automatic `loading="lazy"`).
+   - **BrimDeck**: Replaces V2's repetitive 3× quota collage with a focused 2-panel Monitor + Quotas plate (`34.4 KB`) and adds an opt-in `<details>` real PR #46 Dynamic Island expand/collapse recording (`195.2 KB`, 35 frames @ 12fps, cropped clean of debug captions & personal media titles, transparently labeled).
+   - **DeviceInsightPro**: Retains honest native Markdown link in `Index · More Works & Stack` (no fabricated screenshots).
+3. **Organic Agent Engineering Ecosystem (`832×214`, Static, `14.9 KB`)**:
+   - Eliminates V2's 3 rectangular boxes and off-screen animation in favor of an open schematic rail explicitly encoding **Host Boundary** (`agent-profile`, dotted bracket), **Shared Runtime Kit** (`Engineering-Infrastructure`, solid bus `Inspect -> Verify -> Deliver`), and **Standalone CLI** (`skill-loom`, dashed orbital feedback).
+4. **Honest Linear Signal Processing & Mobile-Safe Dual Panels (`400×216` × 2)**:
+   - Splits V2's wide composite chart into two `400×216` paired cards (`806px` side-by-side on desktop, full-width stacked on `375px` mobile with `>= 13px` SVG typography -> `>= 10.9px` effective mobile rendering).
+   - **Public Commits**: Strictly linear scale (no `^0.65` distortion) with Lanczos-tapered symmetric Type-II DCT (`k ≤ 3`) trend envelope (zero periodic wraparound artifact).
+   - **Curated Ecosystem**: Honestly titled relationship map driven strictly by `BrimDeck`-specific merged PRs (`sources.brimdeck_prs`), isolated from total external PRs and owned repos.
