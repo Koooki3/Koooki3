@@ -1,10 +1,10 @@
 {
   "metrics": {
-    "brimdeck_merged_prs": 88,
-    "brimdeck_open_prs": 8,
-    "brimdeck_stars": 1108,
-    "external_merged_prs": 88,
-    "external_open_prs": 8,
+    "brimdeck_merged_prs": 109,
+    "brimdeck_open_prs": 1,
+    "brimdeck_stars": 1209,
+    "external_merged_prs": 109,
+    "external_open_prs": 1,
     "monthly_brimdeck_prs": [
       0,
       0,
@@ -15,12 +15,11 @@
       0,
       0,
       0,
-      0,
       47,
-      41
+      41,
+      21
     ],
     "monthly_commits": [
-      0,
       0,
       2,
       5,
@@ -31,14 +30,14 @@
       0,
       30,
       507,
-      211
+      211,
+      6
     ],
     "owned_original_repos": 19,
     "owned_stars": 11,
-    "public_commits_12m": 775,
+    "public_commits_12m": 781,
     "public_repos": 28,
     "window_months": [
-      "2025-12",
       "2026-01",
       "2026-02",
       "2026-03",
@@ -49,40 +48,43 @@
       "2026-08",
       "2026-09",
       "2026-10",
-      "2026-11"
+      "2026-11",
+      "2026-12"
     ]
   },
   "schema_version": 3,
   "sources": {
     "brimdeck_prs": {
-      "merged_prs": 88,
+      "merged_prs": 109,
       "monthly_merged": {
         "2026-10": 47,
-        "2026-11": 41
+        "2026-11": 41,
+        "2026-12": 21
       },
-      "open_prs": 8,
+      "open_prs": 1,
       "repo": "MoFeng2223/BrimDeck"
     },
     "brimdeck_repo": {
-      "forks": 109,
+      "forks": 111,
       "language": "C#",
       "license": "Apache-2.0",
       "repo": "MoFeng2223/BrimDeck",
-      "stars": 1108
+      "stars": 1209
     },
     "external_prs": {
       "by_repo": [
         {
-          "merged_prs": 88,
+          "merged_prs": 109,
           "repo": "MoFeng2223/BrimDeck"
         }
       ],
       "monthly_merged": {
         "2026-10": 47,
-        "2026-11": 41
+        "2026-11": 41,
+        "2026-12": 21
       },
-      "total_merged": 88,
-      "total_open": 8
+      "total_merged": 109,
+      "total_open": 1
     },
     "owned_repos": {
       "featured": {
@@ -122,7 +124,6 @@
     },
     "public_commits": {
       "monthly_by_ym": {
-        "2025-12": 0,
         "2026-01": 0,
         "2026-02": 2,
         "2026-03": 5,
@@ -133,7 +134,8 @@
         "2026-08": 0,
         "2026-09": 30,
         "2026-10": 507,
-        "2026-11": 211
+        "2026-11": 211,
+        "2026-12": 6
       },
       "scope": "Public default-branch commits by author:Koooki3 excluding Koooki3/Koooki3"
     },
@@ -142,6 +144,6 @@
       "public_repos": 28
     }
   },
-  "updated_date": "2026-12-01",
+  "updated_date": "2026-12-06",
   "username": "Koooki3"
 }
