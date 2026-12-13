@@ -19,8 +19,10 @@ CONTACT_LINKS = {
 TRACKED_OWNED_REPOS = (
     "Koooki3/LEVI",
     "Koooki3/Engineering-Infrastructure",
+    "Koooki3/Research-Infrastructure",
     "Koooki3/skill-loom",
     "Koooki3/agent-profile",
+    "Koooki3/AI-for-Math",
     "Koooki3/DeviceInsightPro",
 )
 

@@ -84,11 +84,13 @@ def render_agent_topology_v3(theme: ThemeTokens, _snapshot: dict[str, Any]) -> s
     # 2. Center: RUNTIME KIT (open 3-node execution rail — Inspect -> Verify -> Deliver)
     center_zone = (
         '<g>'
-        f'<circle cx="304" cy="36" r="4" fill="{theme.signal_mint}"/>'
-        f'<text x="318" y="42" font-family="{FONT_MONO}" font-size="14" font-weight="600" '
+        f'<circle cx="304" cy="30" r="4" fill="{theme.signal_mint}"/>'
+        f'<text x="318" y="36" font-family="{FONT_MONO}" font-size="14" font-weight="600" '
         f'letter-spacing="0.8" fill="{theme.ink_muted}">RUNTIME KIT (SHARED)</text>'
-        f'<text x="419" y="72" text-anchor="middle" font-family="{FONT_MONO}" font-size="19.5" font-weight="700" '
+        f'<text x="419" y="64" text-anchor="middle" font-family="{FONT_MONO}" font-size="19.5" font-weight="700" '
         f'fill="{theme.ink_primary}">Engineering-Infrastructure</text>'
+        f'<text x="419" y="84" text-anchor="middle" font-family="{FONT_MONO}" font-size="14" font-weight="600" '
+        f'fill="{theme.accent_ice}">+ Research-Infrastructure</text>'
         # 3 crisp circular stage nodes sitting directly on the solid optical rail (y=104)
         f'<circle cx="312" cy="104" r="10" fill="{theme.github_canvas}" stroke="{theme.accent_ice}" stroke-width="2.4"/>'
         f'<circle cx="312" cy="104" r="3.6" fill="{theme.accent_ice}"/>'

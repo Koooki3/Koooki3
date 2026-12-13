@@ -243,10 +243,10 @@ def render_signal_map_v3(theme: ThemeTokens, snapshot: dict[str, Any]) -> str:
         f'<circle cx="{cx - 38:.0f}" cy="{cy - 18:.0f}" r="6" fill="{theme.accent_ice}"/>'
         f'<text x="{cx - 50:.0f}" y="{cy - 13:.0f}" text-anchor="end" font-family="{FONT_MONO}" font-size="14" font-weight="700" '
         f'fill="{theme.ink_primary}">LEVI</text>'
-        # Owned satellite 2: Agents (3)
+        # Owned satellite 2: Infra (4) — Engineering-Infrastructure, Research-Infrastructure, agent-profile, skill-loom
         f'<circle cx="{cx - 35:.0f}" cy="{cy + 24:.0f}" r="5.5" fill="{theme.accent_ice}" opacity="0.88"/>'
         f'<text x="{cx - 47:.0f}" y="{cy + 29:.0f}" text-anchor="end" font-family="{FONT_MONO}" font-size="13.5" font-weight="600" '
-        f'fill="{theme.ink_secondary}">Agents (3)</text>'
+        f'fill="{theme.ink_secondary}">Infra (4)</text>'
         # Outer Upstream node: BrimDeck (strictly BrimDeck-specific PRs!)
         f'<circle cx="{cx + 60:.0f}" cy="{cy - 34:.0f}" r="8" fill="{theme.pill_violet_bg}" '
         f'stroke="{theme.accent_violet}" stroke-width="1.7"/>'
