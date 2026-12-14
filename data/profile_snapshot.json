@@ -1,10 +1,10 @@
 {
   "metrics": {
     "brimdeck_merged_prs": 117,
-    "brimdeck_open_prs": 4,
-    "brimdeck_stars": 1397,
+    "brimdeck_open_prs": 7,
+    "brimdeck_stars": 1420,
     "external_merged_prs": 117,
-    "external_open_prs": 4,
+    "external_open_prs": 7,
     "monthly_brimdeck_prs": [
       0,
       0,
@@ -31,11 +31,11 @@
       30,
       624,
       251,
-      151
+      194
     ],
     "owned_original_repos": 21,
     "owned_stars": 13,
-    "public_commits_12m": 1083,
+    "public_commits_12m": 1126,
     "public_repos": 30,
     "window_months": [
       "2026-01",
@@ -61,15 +61,15 @@
         "2026-11": 41,
         "2026-12": 29
       },
-      "open_prs": 4,
+      "open_prs": 7,
       "repo": "MoFeng2223/BrimDeck"
     },
     "brimdeck_repo": {
-      "forks": 126,
+      "forks": 129,
       "language": "C#",
       "license": "Apache-2.0",
       "repo": "MoFeng2223/BrimDeck",
-      "stars": 1397
+      "stars": 1420
     },
     "external_prs": {
       "by_repo": [
@@ -84,10 +84,16 @@
         "2026-12": 29
       },
       "total_merged": 117,
-      "total_open": 4
+      "total_open": 7
     },
     "owned_repos": {
       "featured": {
+        "Koooki3/AI-for-Math": {
+          "forks": 0,
+          "language": "Lean",
+          "license": "Open Source",
+          "stars": 1
+        },
         "Koooki3/DeviceInsightPro": {
           "forks": 0,
           "language": "Kotlin",
@@ -101,6 +107,12 @@
           "stars": 1
         },
         "Koooki3/LEVI": {
+          "forks": 0,
+          "language": "Python",
+          "license": "Apache-2.0",
+          "stars": 1
+        },
+        "Koooki3/Research-Infrastructure": {
           "forks": 0,
           "language": "Python",
           "license": "Apache-2.0",
@@ -135,7 +147,7 @@
         "2026-09": 30,
         "2026-10": 624,
         "2026-11": 251,
-        "2026-12": 151
+        "2026-12": 194
       },
       "scope": "Public default-branch commits by author:Koooki3 excluding Koooki3/Koooki3"
     },
@@ -144,6 +156,6 @@
       "public_repos": 30
     }
   },
-  "updated_date": "2026-12-13",
+  "updated_date": "2026-12-14",
   "username": "Koooki3"
 }
