@@ -82,8 +82,6 @@ Local bilingual workbench for LeRobot datasets — dual-camera episode inspectio
 
 - [**AI-for-Math**](https://github.com/Koooki3/AI-for-Math) — Formally verified research on open mathematical problems (`Lean 4 · VeriPB`)
 - [**DeviceInsightPro**](https://github.com/Koooki3/DeviceInsightPro) — Local-only Android hardware &amp; system telemetry app (`Kotlin · Jetpack Compose`, EN/ZH)
-- [**UC-VLA**](https://github.com/Koooki3/UC-VLA) — Learned, versioned context scaffold for long-horizon VLA control (`Python`)
-- [**WSArena**](https://github.com/Koooki3/WSArena) — Research benchmark progress and experiment roadmap (`Python`)
 - [**EasyLatex**](https://github.com/Koooki3/EasyLatex) — General-purpose LaTeX conversion toolkit for theses &amp; long-form writing (`TeX`)
 - [**GeoEveryTP**](https://github.com/Koooki3/GeoEveryTP) — Lightweight Android location, altitude &amp; barometric logger (`Kotlin · Compose`)
 
